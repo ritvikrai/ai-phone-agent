@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Phone Agent - Dashboard</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        .status-pending { background-color: #e5e7eb; color: #374151; }
+        .status-dialing { background-color: #fef3c7; color: #92400e; }
+        .status-in_progress { background-color: #dbeafe; color: #1e40af; }
+        .status-navigating_ivr { background-color: #e9d5ff; color: #6b21a8; }
+        .status-speaking_to_human { background-color: #d1fae5; color: #065f46; }
+        .status-completed { background-color: #d1fae5; color: #065f46; }
+        .status-failed { background-color: #fee2e2; color: #991b1b; }
+        .outcome-success { background-color: #d1fae5; border-color: #10b981; color: #065f46; }
+        .outcome-partial { background-color: #fef3c7; border-color: #f59e0b; color: #92400e; }
+        .outcome-failed { background-color: #fee2e2; border-color: #ef4444; color: #991b1b; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <nav class="bg-indigo-600 shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center">
+                    <i class="fas fa-phone-volume text-white text-2xl mr-3"></i>
+                    <h1 class="text-white text-xl font-bold">AI Phone Agent</h1>
+                </div>
+                <div class="text-indigo-200 text-sm">Powered by Twilio and OpenAI</div>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+        <div class="bg-white rounded-lg shadow-md p-6 mb-8">
+            <h2 class="text-lg font-semibold text-gray-800 mb-4">
+                <i class="fas fa-plus-circle text-indigo-500 mr-2"></i>Start New Call
+            </h2>
+            <form id="newCallForm" class="space-y-4">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Phone Number</label>
+                        <input type="tel" id="phoneNumber" name="phone_number" placeholder="+1 (555) 123-4567"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500" required>
+                    </div>
+                    <div class="md:col-span-2">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Your Goal</label>
+                        <input type="text" id="goal" name="goal"
+                            placeholder="e.g., Ask the city council how to report a missed bin collection"
+                            class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-indigo-500" required>
+                    </div>
+                </div>
+                <div class="flex justify-end">
+                    <button type="submit" class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2 px-6 rounded-lg">
+                        <i class="fas fa-phone mr-2"></i>Start Call
+                    </button>
+                </div>
+            </form>
+        </div>
+
+        <div id="activeCallStatus" class="hidden bg-white rounded-lg shadow-md p-6 mb-8 border-l-4 border-indigo-500">
+            <h2 class="text-lg font-semibold text-gray-800 mb-4">
+                <i class="fas fa-spinner fa-spin text-indigo-500 mr-2"></i>Active Call
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                <div><p class="text-sm text-gray-500">Status</p><p id="activeStatus" class="font-semibold">-</p></div>
+                <div><p class="text-sm text-gray-500">Phone</p><p id="activePhone" class="font-semibold">-</p></div>
+                <div><p class="text-sm text-gray-500">Duration</p><p id="activeDuration" class="font-semibold">-</p></div>
+                <div><p class="text-sm text-gray-500">Goal</p><p id="activeGoal" class="font-semibold truncate">-</p></div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+            <div class="bg-white rounded-lg shadow p-4">
+                <div class="flex items-center">
+                    <div class="p-3 bg-blue-100 rounded-full"><i class="fas fa-phone text-blue-600"></i></div>
+                    <div class="ml-4">
+                        <p class="text-sm text-gray-500">Total Calls</p>
+                        <p class="text-2xl font-bold">{{ calls|length }}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-lg shadow p-4">
+                <div class="flex items-center">
+                    <div class="p-3 bg-green-100 rounded-full"><i class="fas fa-check text-green-600"></i></div>
+                    <div class="ml-4">
+                        <p class="text-sm text-gray-500">Successful</p>
+                        <p class="text-2xl font-bold">{{ calls|selectattr('outcome', 'equalto', 'success')|list|length }}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-lg shadow p-4">
+                <div class="flex items-center">
+                    <div class="p-3 bg-yellow-100 rounded-full"><i class="fas fa-clock text-yellow-600"></i></div>
+                    <div class="ml-4">
+                        <p class="text-sm text-gray-500">In Progress</p>
+                        <p class="text-2xl font-bold">{{ calls|selectattr('status', 'in', ['in_progress', 'navigating_ivr', 'speaking_to_human'])|list|length }}</p>
+                    </div>
+                </div>
+            </div>
+            <div class="bg-white rounded-lg shadow p-4">
+                <div class="flex items-center">
+                    <div class="p-3 bg-red-100 rounded-full"><i class="fas fa-times text-red-600"></i></div>
+                    <div class="ml-4">
+                        <p class="text-sm text-gray-500">Failed</p>
+                        <p class="text-2xl font-bold">{{ calls|selectattr('outcome', 'equalto', 'failed')|list|length }}</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="bg-white rounded-lg shadow-md overflow-hidden">
+            <div class="px-6 py-4 border-b"><h2 class="text-lg font-semibold"><i class="fas fa-history text-gray-500 mr-2"></i>Call History</h2></div>
+            <table class="min-w-full divide-y divide-gray-200">
+                <thead class="bg-gray-50">
+                    <tr>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">ID</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Phone</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Goal</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Status</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Outcome</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Date</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">Actions</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-200">
+                    {% for call in calls %}
+                    <tr class="hover:bg-gray-50">
+                        <td class="px-6 py-4 text-sm text-gray-500">#{{ call.id }}</td>
+                        <td class="px-6 py-4 text-sm font-medium">{{ call.phone_number }}</td>
+                        <td class="px-6 py-4 text-sm text-gray-500 max-w-xs truncate">{{ call.goal[:60] }}{% if call.goal|length > 60 %}...{% endif %}</td>
+                        <td class="px-6 py-4"><span class="px-2 py-1 text-xs rounded-full status-{{ call.status }}">{{ call.status.replace('_', ' ').title() }}</span></td>
+                        <td class="px-6 py-4">{% if call.outcome %}<span class="px-2 py-1 text-xs rounded-full outcome-{{ call.outcome }}">{{ call.outcome.title() }}</span>{% else %}-{% endif %}</td>
+                        <td class="px-6 py-4 text-sm text-gray-500">{{ call.created_at.strftime('%Y-%m-%d %H:%M') if call.created_at else '-' }}</td>
+                        <td class="px-6 py-4 text-sm"><a href="/call/{{ call.id }}" class="text-indigo-600 hover:text-indigo-900"><i class="fas fa-eye mr-1"></i>View</a></td>
+                    </tr>
+                    {% else %}
+                    <tr><td colspan="7" class="px-6 py-8 text-center text-gray-500"><i class="fas fa-phone-slash text-4xl mb-3 text-gray-300"></i><p>No calls yet.</p></td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <script>
+        document.getElementById('newCallForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const phoneNumber = document.getElementById('phoneNumber').value;
+            const goal = document.getElementById('goal').value;
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+            submitBtn.disabled = true;
+            submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Initiating...';
+            
+            try {
+                const response = await fetch('/api/calls', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ phone_number: phoneNumber, goal: goal })
+                });
+                const data = await response.json();
+                if (data.error) { alert('Error: ' + data.error); }
+                else { showActiveCall(data.id, phoneNumber, goal); connectToCallUpdates(data.id); }
+            } catch (error) { alert('Error: ' + error.message); }
+            finally { submitBtn.disabled = false; submitBtn.innerHTML = '<i class="fas fa-phone mr-2"></i>Start Call'; }
+        });
+        
+        function showActiveCall(callId, phone, goal) {
+            document.getElementById('activeCallStatus').classList.remove('hidden');
+            document.getElementById('activePhone').textContent = phone;
+            document.getElementById('activeGoal').textContent = goal;
+            document.getElementById('activeStatus').textContent = 'Initiating...';
+            document.getElementById('activeDuration').textContent = '0:00';
+        }
+        
+        let callStartTime = null, durationInterval = null;
+        function connectToCallUpdates(callId) {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const ws = new WebSocket(`${protocol}//${window.location.host}/ws/call/${callId}`);
+            callStartTime = new Date();
+            durationInterval = setInterval(() => {
+                const elapsed = Math.floor((new Date() - callStartTime) / 1000);
+                document.getElementById('activeDuration').textContent = `${Math.floor(elapsed/60)}:${(elapsed%60).toString().padStart(2,'0')}`;
+            }, 1000);
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                document.getElementById('activeStatus').textContent = data.status.replace('_', ' ');
+                if (data.status === 'completed' || data.status === 'failed') {
+                    clearInterval(durationInterval);
+                    setTimeout(() => window.location.reload(), 2000);
+                }
+            };
+            ws.onclose = () => clearInterval(durationInterval);
+        }
+    </script>
+</body>
+</html>

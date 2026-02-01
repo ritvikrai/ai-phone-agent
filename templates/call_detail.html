@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Call #{{ call.id }} - AI Phone Agent</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <style>
+        .status-pending { background-color: #e5e7eb; color: #374151; }
+        .status-dialing { background-color: #fef3c7; color: #92400e; }
+        .status-in_progress { background-color: #dbeafe; color: #1e40af; }
+        .status-navigating_ivr { background-color: #e9d5ff; color: #6b21a8; }
+        .status-speaking_to_human { background-color: #d1fae5; color: #065f46; }
+        .status-completed { background-color: #d1fae5; color: #065f46; }
+        .status-failed { background-color: #fee2e2; color: #991b1b; }
+        .speaker-ai { background-color: #eff6ff; border-color: #bfdbfe; }
+        .speaker-caller { background-color: #f9fafb; border-color: #e5e7eb; }
+        .speaker-system { background-color: #fefce8; border-color: #fef08a; }
+    </style>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <nav class="bg-indigo-600 shadow-lg">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16">
+                <div class="flex items-center">
+                    <a href="/" class="text-white hover:text-indigo-200 mr-4"><i class="fas fa-arrow-left"></i></a>
+                    <i class="fas fa-phone-volume text-white text-2xl mr-3"></i>
+                    <h1 class="text-white text-xl font-bold">Call #{{ call.id }}</h1>
+                </div>
+                <span class="px-3 py-1 text-sm rounded-full status-{{ call.status }}">{{ call.status.replace('_', ' ').title() }}</span>
+            </div>
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+            <div class="lg:col-span-2 bg-white rounded-lg shadow-md p-6">
+                <h2 class="text-lg font-semibold text-gray-800 mb-4"><i class="fas fa-info-circle text-indigo-500 mr-2"></i>Call Details</h2>
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                    <div><p class="text-sm text-gray-500">Phone Number</p><p class="font-semibold">{{ call.phone_number }}</p></div>
+                    <div><p class="text-sm text-gray-500">Duration</p><p class="font-semibold">{% if call.duration_seconds %}{{ (call.duration_seconds // 60)|int }}m {{ (call.duration_seconds % 60)|int }}s{% else %}-{% endif %}</p></div>
+                    <div><p class="text-sm text-gray-500">Started</p><p class="font-semibold">{{ call.started_at.strftime('%Y-%m-%d %H:%M:%S') if call.started_at else '-' }}</p></div>
+                    <div><p class="text-sm text-gray-500">Ended</p><p class="font-semibold">{{ call.ended_at.strftime('%Y-%m-%d %H:%M:%S') if call.ended_at else '-' }}</p></div>
+                </div>
+                <div class="mb-4">
+                    <p class="text-sm text-gray-500 mb-1">Goal</p>
+                    <p class="bg-gray-50 p-3 rounded-lg">{{ call.goal }}</p>
+                </div>
+                {% if call.recording_url %}
+                <div><p class="text-sm text-gray-500 mb-2">Recording</p><audio controls class="w-full"><source src="{{ call.recording_url }}" type="audio/mpeg"></audio></div>
+                {% endif %}
+            </div>
+            
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h2 class="text-lg font-semibold text-gray-800 mb-4"><i class="fas fa-clipboard-list text-indigo-500 mr-2"></i>AI Summary</h2>
+                {% if summary %}
+                <div class="space-y-4">
+                    {% if summary.success_rating %}
+                    <div class="flex items-center">
+                        <span class="text-sm text-gray-500 mr-2">Rating:</span>
+                        <div class="flex">{% for i in range(5) %}<i class="{% if i < summary.success_rating %}fas fa-star text-yellow-400{% else %}far fa-star text-gray-300{% endif %}"></i>{% endfor %}</div>
+                    </div>
+                    {% endif %}
+                    {% if summary.summary %}<div><p class="text-sm text-gray-500 mb-1">Summary</p><p class="text-gray-700">{{ summary.summary }}</p></div>{% endif %}
+                    {% if summary.key_info %}<div><p class="text-sm text-gray-500 mb-1">Key Info</p><ul class="list-disc list-inside text-gray-700">{% if summary.key_info is string %}<li>{{ summary.key_info }}</li>{% else %}{% for info in summary.key_info %}<li>{{ info }}</li>{% endfor %}{% endif %}</ul></div>{% endif %}
+                    {% if summary.action_items %}<div><p class="text-sm text-gray-500 mb-1">Action Items</p><ul class="list-disc list-inside text-gray-700">{% if summary.action_items is string %}<li>{{ summary.action_items }}</li>{% else %}{% for item in summary.action_items %}<li>{{ item }}</li>{% endfor %}{% endif %}</ul></div>{% endif %}
+                </div>
+                {% else %}<p class="text-gray-500 italic">Summary not available yet.</p>{% endif %}
+            </div>
+        </div>
+        
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h2 class="text-lg font-semibold text-gray-800 mb-4"><i class="fas fa-route text-purple-500 mr-2"></i>IVR Navigation</h2>
+                {% if navigation_log %}
+                <div class="space-y-3">
+                    {% for entry in navigation_log %}
+                    <div class="flex items-center p-3 bg-purple-50 rounded-lg border border-purple-200">
+                        <div class="w-10 h-10 bg-purple-600 text-white rounded-full flex items-center justify-center font-bold mr-3">{{ entry.key }}</div>
+                        <div><p class="font-medium">Pressed "{{ entry.key }}"</p><p class="text-sm text-gray-600">{{ entry.reason }}</p></div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}<p class="text-gray-500 italic">No IVR navigation recorded.</p>{% endif %}
+            </div>
+            
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h2 class="text-lg font-semibold text-gray-800 mb-4"><i class="fas fa-comments text-blue-500 mr-2"></i>Transcript</h2>
+                {% if transcript_entries %}
+                <div class="space-y-3 max-h-96 overflow-y-auto">
+                    {% for entry in transcript_entries %}
+                    <div class="p-3 rounded-lg border speaker-{{ entry.speaker }}">
+                        <div class="flex items-center mb-1">
+                            <span class="font-medium capitalize">{% if entry.speaker == 'ai' %}<i class="fas fa-robot mr-1"></i>AI{% elif entry.speaker == 'caller' %}<i class="fas fa-user mr-1"></i>Caller{% elif entry.speaker == 'system' %}<i class="fas fa-cog mr-1"></i>System{% else %}<i class="fas fa-phone mr-1"></i>{{ entry.speaker|title }}{% endif %}</span>
+                            <span class="text-xs text-gray-400 ml-auto">{{ entry.timestamp.strftime('%H:%M:%S') }}</span>
+                        </div>
+                        <p class="text-gray-700">{{ entry.content }}</p>
+                        {% if entry.action_taken %}<span class="inline-block mt-1 px-2 py-0.5 bg-gray-200 text-gray-600 text-xs rounded">{{ entry.action_taken }}</span>{% endif %}
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}<p class="text-gray-500 italic">No transcript available.</p>{% endif %}
+            </div>
+        </div>
+        
+        {% if call.error_message %}
+        <div class="mt-6 bg-red-50 border border-red-200 rounded-lg p-4">
+            <h3 class="text-red-800 font-semibold mb-2"><i class="fas fa-exclamation-triangle mr-2"></i>Error</h3>
+            <p class="text-red-700">{{ call.error_message }}</p>
+        </div>
+        {% endif %}
+    </main>
+    
+    {% if call.status in ['pending', 'dialing', 'in_progress', 'navigating_ivr', 'speaking_to_human'] %}
+    <script>setTimeout(() => window.location.reload(), 5000);</script>
+    {% endif %}
+</body>
+</html>

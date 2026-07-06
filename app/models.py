@@ -5,7 +5,7 @@ from sqlalchemy import Column, Integer, String, Text, DateTime, Boolean, Float, 
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
-from datetime import datetime
+from datetime import datetime, timezone
 import enum
 
 Base = declarative_base()
@@ -33,7 +33,7 @@ class Call(Base):
     status = Column(String(32), default=CallStatus.PENDING.value)
     
     # Timestamps
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     started_at = Column(DateTime, nullable=True)
     ended_at = Column(DateTime, nullable=True)
     duration_seconds = Column(Float, nullable=True)
@@ -58,7 +58,7 @@ class TranscriptEntry(Base):
     
     id = Column(Integer, primary_key=True, index=True)
     call_id = Column(Integer, index=True)
-    timestamp = Column(DateTime, default=datetime.utcnow)
+    timestamp = Column(DateTime, default=lambda: datetime.now(timezone.utc))
     speaker = Column(String(32))  # 'ai', 'ivr', 'human', 'system'
     content = Column(Text)
     action_taken = Column(String(64), nullable=True)  # e.g., 'pressed_1', 'waiting', 'speaking'
